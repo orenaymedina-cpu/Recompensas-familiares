@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Tareas de la familia</title>
+<meta name="claude:search" content="Lista familiar de tareas semanales con baño rotativo, retos extra pagados y modo padres con PIN. Se configuran los miembros, se marcan tareas y se aprueban recompensas.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mute:#6b6b6b;--line:#e4e0d6;--a:#2f7d6d;--a2:#e0f1ed;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16191a;--card:#202526;--ink:#ecebe7;--mute:#9aa0a0;--line:#343b3c;--a:#5cc2ae;--a2:#1f3531}}
+:root[data-theme="dark"]{--bg:#16191a;--card:#202526;--ink:#ecebe7;--mute:#9aa0a0;--line:#343b3c;--a:#5cc2ae;--a2:#1f3531}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Fredoka,"Trebuchet MS",sans-serif}
+main{max-width:560px;margin:auto;padding:16px}h1{color:var(--a);margin:4px 0}h2{font-size:1.1rem;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.row span{flex:1}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px}
+input[type=checkbox]{width:24px;height:24px}.wide{width:100%;margin-bottom:8px}
+.p{background:var(--a2);border-color:var(--a);font-weight:600}.m{color:var(--mute);font-size:.85rem}
+img{max-width:100%;max-height:180px;border-radius:10px;display:block}
+</style></head><body><main id="app"></main>
+<script>
+var KEY="familia-v2",S,who=0,view="home",dad=false,msg="";
+var HAB="Hacer la cama\nRecoger la mesa\nBarrer el suelo\nTirar la basura\nOrdenar la ropa";
+var BAN="Tirar la basura\nBarrer\nLimpiar el lavamanos\nPoner líquido en el wáter\nPasar el cepillo al wáter";
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S){S={pin:"",mails:"",people:[],hab:HAB,ban:BAN,extras:[],weeks:{},swap:0};view="setup"}
+var d=new Date(),M=new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7),WK=M.toLocaleDateString("sv"),N=Math.round((M-new Date(2026,11,14))/6048e5);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){msg="No se pudo guardar: quita alguna foto.";return false}}
+function go(){save();render()}
+function el(t,txt,c){var e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
+function add(p){for(var i=1;i<arguments.length;i++)p.appendChild(arguments[i]);return p}
+function btn(t,f,c){var b=el("button",t,c);b.onclick=f;return b}
+function inp(v,ph,type){var i=el("input",null,"wide");i.type=type||"text";i.value=v||"";i.placeholder=ph;return i}
+function card(t){var c=el("div",null,"card");if(t)c.appendChild(el("h2",t));app.appendChild(c);return c}
+function kids(){return S.people.filter(function(p){return !p.adult})}
+function bath(){var k=kids();return k.length?k[(((N+S.swap)%k.length)+k.length)%k.length]:null}
+function week(id){var w=S.weeks[WK]||(S.weeks={},S.weeks[WK]={});return w[id]||(w[id]={done:{},photo:{}})}
+function photo(box,obj,k){
+ var f=el("input");f.type="file";f.accept="image/*";f.style.display="none";
+ f.onchange=function(){if(!f.files[0])return;var u=URL.createObjectURL(f.files[0]),im=new Image();im.onload=function(){var s=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);var old=obj[k];obj[k]=c.toDataURL("image/jpeg",.5);if(!save())obj[k]=old;URL.revokeObjectURL(u);render()};im.src=u};
+ add(box,btn(obj[k]?"📷✓":"📷",function(){f.click()}),f);
+ if(obj[k]){var i=el("img");i.src=obj[k];i.alt="Foto del trabajo";box.appendChild(i)}
+}
+function askPin(){view="pin";render()}
+function setup(){
+ var c=card("⚙️ Configuración"),rows=[],list=el("div"),n=el("select",null,"wide");
+ for(var i=1;i<=10;i++){var o=el("option",i+" miembros");o.value=i;n.appendChild(o)}
+ n.value=S.people.length||4;
+ function draw(){while(rows.length<+n.value){var p=S.people[rows.length]||{id:"p"+Date.now()+rows.length,name:"",adult:rows.length<2};var name=inp(p.name,"Nombre "+(rows.length+1)),role=el("select",null,"wide");add(role,el("option","Hijo/a"),el("option","Padre/Madre"));role.selectedIndex=p.adult?1:0;var box=add(el("div"),name,role);list.appendChild(box);rows.push({id:p.id,n:name,r:role,box:box})}
+  rows.forEach(function(r,i){r.box.hidden=i>=+n.value})}
+ n.onchange=draw;draw();
+ var mails=inp(S.mails,"Correos de los padres (con comas)"),pin=inp("",S.pin?"PIN nuevo (vacío = no cambiar)":"Crea un PIN de padres (4 cifras o más)","password");
+ var h=el("textarea",null,"wide"),b=el("textarea",null,"wide");h.rows=b.rows=5;h.value=S.hab;b.value=S.ban;
+ add(c,el("p","¿Cuántos sois?"),n,list,mails,pin,el("p","Tareas de habitación (una por línea)"),h,el("p","Tareas del baño"),b,
+ btn("Guardar",function(){
+  var ppl=rows.slice(0,+n.value).map(function(r){return{id:r.id,name:r.n.value.trim(),adult:r.r.selectedIndex===1}});
+  var bad=ppl.some(function(p){return !p.name})?"Falta algún nombre.":!ppl.some(function(p){return p.adult})?"Tiene que haber al menos un padre o madre.":((!S.pin||pin.value)&&pin.value.length<4)?"El PIN necesita 4 cifras o más.":"";
+  if(bad){alert(bad);return}
+  S.people=ppl;S.mails=mails.value.trim();if(pin.value)S.pin=pin.value;S.hab=h.value;S.ban=b.value;who=0;view="home";go()},"p wide"));
+}
+function chores(p,title,text,key){
+ var c=card(title),w=week(p.id);
+ text.split("\n").filter(Boolean).forEach(function(t){var k=key+t,r=el("div",null,"row"),x=el("input");x.type="checkbox";x.checked=!!w.done[k];x.onchange=function(){w.done[k]=x.checked;w.paid=false;go()};add(r,x,el("span",t));photo(r,w.photo,k);c.appendChild(r)});
+}
+function home(){
+ if(who>=S.people.length)who=0;
+ var p=S.people[who],t=card(),sel=el("select",null,"wide");
+ S.people.forEach(function(q,i){var o=el("option",q.name);o.value=i;sel.appendChild(o)});sel.value=who;sel.onchange=function(){who=+sel.value;if(!S.people[who].adult)dad=false;render()};
+ add(t,el("p","¿Quién eres?"),sel);
+ if(!p.adult){
+  var keys=S.hab.split("\n").filter(Boolean).map(function(x){return"h"+x});
+  if(bath()===p)keys=keys.concat(S.ban.split("\n").filter(Boolean).map(function(x){return"b"+x}));
+  var w=week(p.id),done=keys.filter(function(k){return w.done[k]}).length;
+  t.appendChild(el("p","Progreso: "+done+" de "+keys.length));
+  if(done===keys.length&&done){
+   if(S.mails){var a=el("a","✉️ Avisar a tus padres");a.href="mailto:"+S.mails+"?subject="+encodeURIComponent("Tareas completadas: "+p.name)+"&body="+encodeURIComponent(p.name+" ha terminado sus tareas de la semana.");a.target="_blank";a.style.color="var(--a)";t.appendChild(a)}
+   if(w.paid)t.appendChild(el("p","✓ Recompensa pagada"));else if(dad)t.appendChild(btn("🎉 Marcar recompensa pagada",function(){w.paid=true;go()},"p wide"));
+  }
+  chores(p,"Habitación",S.hab,"h");
+  if(bath()===p)chores(p,"Baño (esta semana)",S.ban,"b");
+ }
+ var x=card("💶 Tareas extra");
+ if(!S.extras.length)x.appendChild(el("p","Todavía no hay retos.","m"));
+ S.extras.forEach(function(e,i){
+  var r=el("div",null,"row"),o=S.people.filter(function(q){return q.id===e.by})[0];
+  r.appendChild(el("span",e.title+" · "+e.price.toFixed(2)+" €"+(o?" · "+o.name:" · libre")+(e.state===2?" · hecho, por aprobar":e.state===3?" · aprobado, por pagar":e.state===4?" · pagado ✓":"")));
+  if(!e.state)r.appendChild(btn("Lo hago yo",function(){e.by=p.id;e.state=1;go()},"p"));
+  if(e.state===1&&e.by===p.id)add(r,btn("Terminado",function(){e.state=2;go()},"p"),btn("Soltar",function(){e.by="";e.state=0;go()}));
+  if(e.state&&(e.by===p.id||dad))photo(r,e,"photo");
+  if(dad){if(e.state===2)add(r,btn("Aprobar",function(){e.state=3;go()},"p"),btn("Repetir",function(){e.state=1;go()}));if(e.state===3)r.appendChild(btn("Pagado",function(){e.state=4;go()},"p"));r.appendChild(btn("🗑",function(){if(confirm("¿Borrar este reto?")){S.extras.splice(i,1);go()}}))}
+  x.appendChild(r)});
+ if(dad){
+  var f=card("🚀 Lanzar reto"),ti=inp("","¿Qué hay que hacer?"),eu=inp("","Valor en euros","number");
+  add(f,ti,eu,btn("Lanzar",function(){var v=parseFloat(eu.value);if(!ti.value.trim()||!(v>0)){alert("Pon la tarea y su valor.");return}S.extras.push({title:ti.value.trim(),price:v,by:"",state:0});go()},"p wide"));
+  var z=card("Modo padres");add(z,btn("⚙️ Configuración",function(){view="setup";render()}),btn("Cambiar turno de baño",function(){S.swap++;go()}),btn("Salir del modo padres",function(){dad=false;render()},"p"));
+ }else app.appendChild(btn("🔒 Modo padres",askPin,"wide"));
+}
+function pinView(){var c=card("🔒 PIN de padres"),i=inp("","PIN","password");add(c,i,btn("Entrar",function(){if(i.value===S.pin){dad=true;view="home";render()}else{i.value="";i.placeholder="PIN incorrecto"}},"p"),btn("Volver",function(){view="home";render()}))}
+function render(){app.textContent="";app.appendChild(el("h1","✨ Tareas de la familia"));var b=bath();if(b&&view==="home")app.appendChild(el("p","Semana del "+M.toLocaleDateString("es-ES",{day:"numeric",month:"short"})+" · Baño: "+b.name,"m"));if(msg){app.appendChild(el("p",msg));msg=""}({setup:setup,home:home,pin:pinView})[view]()}
+var app=document.getElementById("app");render();
+document.addEventListener("visibilitychange",function(){if(document.hidden&&dad){dad=false;view="home";render()}});
+</script></body></html>
